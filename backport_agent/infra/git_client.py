@@ -229,3 +229,93 @@ class GitClient:
                         result[cid]["describe"] = describe_line
 
         return result
+
+    def is_git_repo(self, cwd: Optional[str] = None) -> Tuple[bool, str]:
+        """Return (True, '') if cwd is inside a valid git repository."""
+        code, out, err = self.run(["rev-parse", "--git-dir"], cwd=cwd)
+        if code != 0 or not out.strip():
+            return False, err.strip() or "目标路径不是有效的 git 仓库"
+        return True, ""
+
+    def resolve_commit(
+        self, ref: str, cwd: Optional[str] = None
+    ) -> Tuple[Optional[str], str]:
+        """Resolve a branch/tag/commit ref to a 40-char commit hash."""
+        code, out, err = self.run(
+            ["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+            cwd=cwd,
+        )
+        if code != 0 or not out.strip():
+            return None, err.strip() or f"无法解析提交引用: {ref}"
+        return out.splitlines()[0].strip(), ""
+
+    def merge_base_octopus(
+        self,
+        refs: Sequence[str],
+        *,
+        cwd: Optional[str] = None,
+        all_bases: bool = True,
+    ) -> Tuple[Optional[List[str]], str]:
+        """Compute best common ancestor(s) across all supplied refs via `--octopus`.
+
+        Returns:
+            (hashes, "") on success (hashes may be empty if no common ancestor exists)
+            (None, err) on fatal git error
+        """
+        args = ["merge-base", "--octopus"]
+        if all_bases:
+            args.append("--all")
+        args.extend(refs)
+        code, out, err = self.run(args, cwd=cwd)
+        if code == 0:
+            hashes = [ln.strip() for ln in out.splitlines() if ln.strip()]
+            return hashes, ""
+        # git merge-base exits 1 with empty stderr when histories are disjoint (no common ancestor).
+        if code == 1 and not err.strip():
+            return [], ""
+        return None, err.strip() or "git merge-base --octopus 执行失败"
+
+    def rev_list_count(
+        self,
+        rev_args: Sequence[str],
+        *,
+        cwd: Optional[str] = None,
+        no_merges: bool = True,
+    ) -> Tuple[Optional[int], str]:
+        """Count commits matching rev_args via `git rev-list --count`."""
+        args = ["rev-list", "--count"]
+        if no_merges:
+            args.append("--no-merges")
+        args.extend(rev_args)
+        code, out, err = self.run(args, cwd=cwd)
+        if code != 0:
+            return None, err.strip() or "git rev-list --count 执行失败"
+        try:
+            return int(out.strip()), ""
+        except ValueError:
+            return None, f"无法解析 git rev-list 输出: {out}"
+
+    def rev_list_left_right_count(
+        self,
+        left_ref: str,
+        right_ref: str,
+        *,
+        cwd: Optional[str] = None,
+        no_merges: bool = True,
+    ) -> Tuple[Optional[Tuple[int, int]], str]:
+        """Count commits exclusive to left and right in one git call via `--left-right --count`."""
+        args = ["rev-list", "--left-right", "--count"]
+        if no_merges:
+            args.append("--no-merges")
+        args.append(f"{left_ref}...{right_ref}")
+        code, out, err = self.run(args, cwd=cwd)
+        if code != 0:
+            return None, err.strip() or "git rev-list --left-right --count 执行失败"
+        parts = out.strip().split()
+        if len(parts) != 2:
+            return None, f"无法解析 --left-right --count 输出: {out}"
+        try:
+            return (int(parts[0]), int(parts[1])), ""
+        except ValueError:
+            return None, f"无法解析 --left-right --count 数值: {out}"
+

@@ -4,7 +4,7 @@
 
 This repository provides a unified, zero-install Python CLI (`backport.py` / `python3 -m backport_agent` / `backport`) for patch backporting, PR stats, file checks, Excel processing, and RPM spec dependency/reinstall orchestration:
 
-- `backport.py` & `backport_agent/`: Unified lazy-loaded CLI and layered service architecture (`cli/` -> `services/facade.py` -> `services/{patch,pr,file_check,excel,spec}` -> `infra/`).
+- `backport.py` & `backport_agent/`: Unified lazy-loaded CLI and layered service architecture (`cli/` -> `services/facade.py` -> `services/{patch,branch,pr,file_check,excel,spec}` -> `infra/`).
 - `native/backport-core/`: Optional zero-dependency Go static native accelerator (targets Linux `arm64`/`amd64` and macOS `arm64`) for concurrent file-tree scanning and huge git log indexing, with transparent fallback to optimized Python stdlib engines.
 - `src/specdeps/`: RPM spec dependency topology and package reinstall planner, bridged into the unified CLI under `spec` and `reinstall` command groups.
 - Root compatibility shims (`patch_tool.py`, `pr_tool.py`, `file_check_tool.py`, `excel_tool.py`, `rewrite_commit_messages.py`): Thin forwarding wrappers kept for backward compatibility of legacy CLI invocations and Python imports.
@@ -63,6 +63,7 @@ If `go` is installed (native accelerator tests & Linux arm64 cross-compile):
 - **`patch check`**: Default output is 6 columns `title|commit_id|status|git_describe|commit_time|lines_changed`. With `--repos-file repos.json` + `--include-repo`, output becomes 7 columns (do not feed 7-column output to `cherry-pick`).
 - **`patch cherry-pick`**: Always pass `--non-interactive` (or `--format json`) in unattended CI / Agent workflows to avoid blocking on `input()`; conflicts auto-abort and exit with code `3`.
 - **`patch sync-meta` & `patch rewrite-messages`**: Rewrite git history when not in `--dry-run` / `-n` mode. Always test with `--dry-run` first and never rewrite history unless explicitly requested.
+- **`branch common-ancestor` (aliases `lca`, `merge-base`)**: Read-only multi-branch LCA lookup via `git merge-base --octopus --all` plus concurrent `git rev-list --count`; defaults to `--no-merges` (pass `--include-merges` to include merge commits, `--pairwise` for pairwise local LCAs).
 - **`pr stats`**: Supports `--jobs N` (default 4) concurrent fetching while strictly preserving input order; use `--commits-only` to produce input for `patch check`.
 - **`file check`**: Uses `FileScannerBackend` (`--scanner auto|native|python`); `python` backend uses `os.scandir` with live target-basename filtering, and `native` invokes `backport-core scan-files` when built.
 - **`excel split` & `excel export-commits`**: Lazily imports `openpyxl`. `export-commits` emits `12-char-hash    commit title` (four spaces).

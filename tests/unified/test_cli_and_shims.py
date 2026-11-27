@@ -27,7 +27,7 @@ class TestUnifiedCLIAndShims(unittest.TestCase):
     def test_top_help_and_version(self) -> None:
         proc = run_cli("--help")
         self.assertEqual(proc.returncode, 0)
-        for group in ("patch", "pr", "file", "excel", "spec", "reinstall"):
+        for group in ("patch", "branch", "pr", "file", "excel", "spec", "reinstall"):
             self.assertIn(group, proc.stdout)
 
         ver = run_cli("--version")
@@ -54,6 +54,7 @@ class TestUnifiedCLIAndShims(unittest.TestCase):
             "assert rc == 0\n"
             "forbidden = ['openpyxl', 'mcp', 'specdeps', "
             "'backport_agent.cli.commands.patch_cmd', "
+            "'backport_agent.cli.commands.branch_cmd', "
             "'backport_agent.services.excel.service']\n"
             "loaded = [m for m in forbidden if m in sys.modules]\n"
             "assert not loaded, f'Unexpected eager imports: {loaded}'\n"

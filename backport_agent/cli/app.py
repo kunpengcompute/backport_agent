@@ -28,6 +28,12 @@ def create_default_registry() -> LazyCommandRegistry:
         "build_group",
     )
     registry.register(
+        "branch",
+        "Git 多分支最近公共祖先（LCA）定位与差异补丁数目统计",
+        "backport_agent.cli.commands.branch_cmd",
+        "build_group",
+    )
+    registry.register(
         "pr",
         "Gitee / GitCode / AtomGit PR 统计与提交列表提取",
         "backport_agent.cli.commands.pr_cmd",

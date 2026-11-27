@@ -143,3 +143,85 @@ class RewriteMessagesReport:
         if self.error:
             data["error"] = self.error
         return data
+
+
+@dataclass
+class AncestorCommitInfo:
+    """Metadata for a common ancestor (merge-base) commit."""
+
+    commit_id: str
+    full_hash: str
+    short_hash: str
+    title: str = ""
+    author: str = ""
+    commit_time: str = ""
+    git_describe: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class BranchDiffStats:
+    """Per-branch divergence counts relative to the common ancestor."""
+
+    branch: str
+    resolved_hash: str
+    ahead_patches: int
+    unique_patches: int
+    is_ancestor: bool = False
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class PairwiseBranchDiff:
+    """Pairwise common ancestor and two-way divergence between two branches."""
+
+    left_branch: str
+    right_branch: str
+    has_common_ancestor: bool
+    common_ancestor_hash: str = ""
+    common_ancestor_describe: str = ""
+    left_ahead: int = 0
+    right_ahead: int = 0
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class BranchAncestorReport:
+    """Structured report for multi-branch common ancestor and diff patch counts."""
+
+    repo: str
+    include_merges: bool
+    has_common_ancestor: bool
+    common_ancestor: Optional[AncestorCommitInfo] = None
+    all_common_ancestors: List[str] = field(default_factory=list)
+    total_divergent_patches: int = 0
+    branches: List[BranchDiffStats] = field(default_factory=list)
+    pairwise: Optional[List[PairwiseBranchDiff]] = None
+    error: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        data: Dict[str, Any] = {
+            "repo": self.repo,
+            "include_merges": self.include_merges,
+            "has_common_ancestor": self.has_common_ancestor,
+            "common_ancestor": (
+                self.common_ancestor.to_dict()
+                if self.common_ancestor is not None
+                else None
+            ),
+            "all_common_ancestors": list(self.all_common_ancestors),
+            "total_divergent_patches": self.total_divergent_patches,
+            "branches": [b.to_dict() for b in self.branches],
+        }
+        if self.pairwise is not None:
+            data["pairwise"] = [p.to_dict() for p in self.pairwise]
+        if self.error:
+            data["error"] = self.error
+        return data
+

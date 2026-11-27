@@ -36,6 +36,7 @@ class BaseCommand(ABC):
     name: str = ""
     help: str = ""
     description: str = ""
+    aliases: Sequence[str] = ()
     passthrough_args: bool = False
 
     @abstractmethod
@@ -78,6 +79,7 @@ class CommandGroup:
         for cmd in self.commands:
             sub_parser = sub.add_parser(
                 cmd.name,
+                aliases=list(cmd.aliases),
                 help=cmd.help,
                 description=cmd.description or cmd.help,
                 formatter_class=argparse.RawDescriptionHelpFormatter,

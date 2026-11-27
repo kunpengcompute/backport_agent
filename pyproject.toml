@@ -30,6 +30,7 @@ packages = [
     "backport_agent.core",
     "backport_agent.infra",
     "backport_agent.services",
+    "backport_agent.services.branch",
     "backport_agent.services.patch",
     "backport_agent.services.pr",
     "backport_agent.services.file_check",

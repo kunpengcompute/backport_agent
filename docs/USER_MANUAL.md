@@ -11,10 +11,11 @@
 2. [统一命令总览、全局选项与语义退出码](#2-统一命令总览全局选项与语义退出码)
 3. [各命令组参数详解与实战示例](#3-各命令组参数详解与实战示例)
    - [3.1 `patch`：补丁核查 / Cherry-Pick / 元信息同步 / 提交信息改写](#31-patch补丁核查--cherry-pick--元信息同步--提交信息改写)
-   - [3.2 `pr`：多平台 PR 统计与提交列表提取](#32-pr多平台-pr-统计与提交列表提取)
-   - [3.3 `file`：目标环境文件存在性批量检索](#33-file目标环境文件存在性批量检索)
-   - [3.4 `excel`：Excel 拆行与 Commit 列表导出](#34-excel-excel-拆行与-commit-列表导出)
-   - [3.5 `spec` 与 `reinstall`：Spec 依赖拓扑与包重装编排](#35-spec-与-reinstallspec-依赖拓扑与包重装编排)
+   - [3.2 `branch`：多分支最近公共祖先与差异补丁数统计](#32-branch多分支最近公共祖先与差异补丁数统计)
+   - [3.3 `pr`：多平台 PR 统计与提交列表提取](#33-pr多平台-pr-统计与提交列表提取)
+   - [3.4 `file`：目标环境文件存在性批量检索](#34-file目标环境文件存在性批量检索)
+   - [3.5 `excel`：Excel 拆行与 Commit 列表导出](#35-excel-excel-拆行与-commit-列表导出)
+   - [3.6 `spec` 与 `reinstall`：Spec 依赖拓扑与包重装编排](#36-spec-与-reinstallspec-依赖拓扑与包重装编排)
 4. [端到端典型工作流](#4-端到端典型工作流)
 5. [性能调优与原生加速后端（Linux arm64 / macOS）](#5-性能调优与原生加速后端linux-arm64--macos)
 6. [Agent / Skill 集成与演进指南](#6-agent--skill-集成与演进指南)
@@ -75,6 +76,8 @@ backport [--version] [-v|--verbose] [--format text|json] <group> <subcommand> [o
 │   ├── cherry-pick       批量执行 cherry-pick（支持 --non-interactive 自动化）
 │   ├── sync-meta         按参考分支同名提交批量同步作者与作者时间
 │   └── rewrite-messages  按 Linux/openEuler 来源日志批量改写厂商格式提交信息
+├── branch
+│   └── common-ancestor   快速定位多分支最近公共祖先并统计差异补丁数（别名 lca / merge-base）
 ├── pr
 │   └── stats             并发统计 gitee/gitcode.net/gitcode.com/atomgit PR
 ├── file
@@ -186,7 +189,27 @@ python3 backport.py patch rewrite-messages \
 
 ---
 
-### 3.2 `pr`：多平台 PR 统计与提交列表提取
+### 3.2 `branch`：多分支最近公共祖先与差异补丁数统计
+
+快速定位当前或指定 Git 仓库中任意 2 个及以上分支（或 tag/commit 引用）的全局最近公共祖先（内部采用 `git merge-base --octopus --all` 保证多分支共同祖先语义正确），并统计各分支距公共祖先补丁数（`ahead_patches`）、分支独占补丁数（`unique_patches`）与去重总差异补丁数（`total_divergent_patches`）。
+
+- 默认采用 `--no-merges`（仅统计实际补丁提交），传入 `--include-merges` 可将 merge 提交计入。
+- 支持短别名 `lca` 与 `merge-base`，3 个及以上分支时可加 `--pairwise` 查看两两分支的局部公共祖先与双向差异数。
+
+```bash
+# 快速查看两个分支的最近公共祖先与差异补丁数
+python3 backport.py branch lca main OLK-6.6 -C /path/to/kernel
+
+# 同时比较 3+ 分支并附加两两局部祖先与 JSON 输出
+python3 backport.py branch common-ancestor main OLK-6.6 feature/dev -C /path/to/kernel --pairwise --format json
+
+# 统计含 merge commit 的全部差异提交并显示 40 位完整 hash
+python3 backport.py branch merge-base main OLK-6.6 -C /path/to/kernel --include-merges -l
+```
+
+---
+
+### 3.3 `pr`：多平台 PR 统计与提交列表提取
 
 支持 `gitee.com`、`gitcode.net`、`gitcode.com`、`atomgit.com`。内置并发线程池（`--jobs`，默认 4），严格保持输入 URL 顺序输出。
 
@@ -202,7 +225,7 @@ python3 backport.py pr stats pr_urls.txt commits.txt --commits-only --jobs 4
 
 ---
 
-### 3.3 `file`：目标环境文件存在性批量检索
+### 3.4 `file`：目标环境文件存在性批量检索
 
 按精确 `basename` 检索系统目录树中的 `.ko` / `.so` / 头文件（`.h`/`.c` 自动优先加入内核开发包目录）及二进制文件。
 
@@ -222,7 +245,7 @@ python3 backport.py file check -i files.txt --roots /usr/lib64 --scanner python
 
 ---
 
-### 3.4 `excel`：Excel 拆行与 Commit 列表导出
+### 3.5 `excel`：Excel 拆行与 Commit 列表导出
 
 `openpyxl` 严格延迟加载，仅在实际执行 `excel` 子命令时导入。
 
@@ -236,7 +259,7 @@ python3 backport.py excel export-commits input.xlsx commits.txt --format json
 
 ---
 
-### 3.5 `spec` 与 `reinstall`：Spec 依赖拓扑与包重装编排
+### 3.6 `spec` 与 `reinstall`：Spec 依赖拓扑与包重装编排
 
 已将仓库内 `src/specdeps/` 工具链统一收编至 `spec` 和 `reinstall` 命令组（免安装直接可用）：
 

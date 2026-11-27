@@ -41,23 +41,29 @@ python3 <TOOL_REPO>/backport.py patch sync-meta <SRC_BRANCH> <BASE..HEAD> -C <TA
 python3 <TOOL_REPO>/backport.py patch rewrite-messages -f <zj|tx|al> -t <TITLES> -o <OE_LOG> [-l <LINUX_LOG>] -C <TARGET_REPO> -n --format json
 ```
 
-### 5. PR 并发统计与提交提取
+### 5. 多分支最近公共祖先与差异补丁数统计
+```bash
+python3 <TOOL_REPO>/backport.py branch lca <BRANCH1> <BRANCH2> [BRANCH3 ...] -C <TARGET_REPO> [--pairwise] [--include-merges] --format json
+# 主子命令为 common-ancestor（别名 lca / merge-base），纯只读操作，默认排除 merge commit
+```
+
+### 6. PR 并发统计与提交提取
 ```bash
 python3 <TOOL_REPO>/backport.py pr stats <URLS_FILE> <OUTPUT> --commits-only --jobs 4 --format json
 ```
 
-### 6. 目标环境文件存在性检索
+### 7. 目标环境文件存在性检索
 ```bash
 python3 <TOOL_REPO>/backport.py file check -i <NAMES_FILE> [--roots <DIR> ...] [--csv <OUT.csv>] --scanner auto --format json
 ```
 
-### 7. Excel 补丁清单拆行与导出
+### 8. Excel 补丁清单拆行与导出
 ```bash
 python3 <TOOL_REPO>/backport.py excel export-commits <IN.xlsx> <COMMITS.txt> --format json
 python3 <TOOL_REPO>/backport.py excel split <IN.xlsx> <OUT.xlsx> --format json
 ```
 
-### 8. Spec 依赖拓扑与包重装（默认 dry-run）
+### 9. Spec 依赖拓扑与包重装（默认 dry-run）
 ```bash
 python3 <TOOL_REPO>/backport.py spec topology --config <REPOS_JSON> --out-dir <OUT_DIR> --skip-fetch
 python3 <TOOL_REPO>/backport.py reinstall plan --topology <DEPS_JSON> --config <REINSTALL_JSON>

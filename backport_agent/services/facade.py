@@ -24,6 +24,7 @@ class BackportFacade:
         self._file_check = None
         self._excel = None
         self._spec = None
+        self._branch = None
 
     @property
     def git(self) -> GitClient:
@@ -86,3 +87,11 @@ class BackportFacade:
 
             self._spec = SpecDepsService()
         return self._spec
+
+    @property
+    def branch(self):
+        if self._branch is None:
+            from backport_agent.services.branch.service import BranchService
+
+            self._branch = BranchService(git=self.git)
+        return self._branch
