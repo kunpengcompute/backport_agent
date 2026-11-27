@@ -8,4 +8,4 @@ work/
 .ruff_cache/
 .entire/
 .cursor/hooks.json
-
+native/bin/

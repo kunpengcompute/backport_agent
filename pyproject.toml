@@ -1,11 +1,17 @@
 [project]
-name = "specdeps"
-version = "0.1.0"
-description = "Extract install dependency topology from RPM spec repositories"
+name = "backport-agent"
+version = "2.0.0"
+description = "Unified patch backport, PR stats, file check, Excel export, and spec dependency reinstall CLI"
 requires-python = ">=3.9"
 dependencies = []
 
+[project.optional-dependencies]
+excel = ["openpyxl>=3.0.10"]
+mcp-legacy = ["mcp>=1.26.0"]
+all = ["openpyxl>=3.0.10", "mcp>=1.26.0"]
+
 [project.scripts]
+backport = "backport_agent.cli.app:main"
 specdeps = "specdeps.cli:main"
 specdeps-reinstall = "specdeps.reinstall_cli:main"
 specdeps-reinstall-json = "specdeps.reinstall_json_cli:main"
@@ -18,5 +24,20 @@ specdeps-source-reinstall = "specdeps.reinstall_source_cli:main"
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+packages = [
+    "backport_agent",
+    "backport_agent.core",
+    "backport_agent.infra",
+    "backport_agent.services",
+    "backport_agent.services.patch",
+    "backport_agent.services.pr",
+    "backport_agent.services.file_check",
+    "backport_agent.services.excel",
+    "backport_agent.services.spec",
+    "backport_agent.cli",
+    "backport_agent.cli.commands",
+    "specdeps",
+    "specdeps.reinstall",
+]
+package-dir = {"" = ".", "specdeps" = "src/specdeps"}
