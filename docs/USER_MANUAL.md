@@ -63,6 +63,33 @@ python3 -m pip install -e ".[excel]"
 backport --help
 ```
 
+### 1.4 一键部署（openEuler 24.03 LTS SP3 / Ubuntu 24.04 LTS）
+
+仓库提供统一的 OS 级一键部署脚本 [scripts/deploy.sh](../scripts/deploy.sh)，通过 `--os` 参数适配目标发行版（默认 `auto` 自动识别 `/etc/os-release`），自动完成系统依赖安装、隔离 `.venv` 创建、`backport-agent[excel]` 与 `git-filter-repo` 安装、Go 原生加速核心编译、全局 `backport` 软链发布与部署后冒烟自检：
+
+```bash
+# 1. 自动识别当前系统并完整部署
+./scripts/deploy.sh
+
+# 2. 显式指定 openEuler 24.03 LTS SP3（dnf + RPM 工具链）
+./scripts/deploy.sh --os openeuler-24.03
+
+# 3. 显式指定 Ubuntu 24.04 LTS（apt-get + python3-venv，兼容 PEP 668）
+./scripts/deploy.sh --os ubuntu-24.04
+
+# 4. 仅预览将执行的全部命令（不修改系统）
+./scripts/deploy.sh --os openeuler-24.03 --dry-run
+
+# 5. 极简安装 / 无 sudo 跳过系统包安装
+./scripts/deploy.sh --os ubuntu-24.04 --mode minimal --skip-sys-pkgs
+
+# 6. 内网镜像源或纯离线 wheel 包部署
+./scripts/deploy.sh --os openeuler-24.03 --pip-index-url https://mirrors.huaweicloud.com/repository/pypi/simple
+./scripts/deploy.sh --os ubuntu-24.04 --wheel-dir /opt/wheels --no-native
+```
+
+常用参数：`--os {auto,openeuler-24.03,ubuntu-24.04}`、`--mode {full,minimal}`、`--with-excel/--no-excel`、`--with-native/--no-native`、`--with-filter-repo/--no-filter-repo`、`--skip-sys-pkgs`、`--venv-dir`、`--bin-dir`、`--no-link`、`--pip-index-url`、`--wheel-dir`、`--force-os`、`--dry-run`、`--no-verify`。
+
 ---
 
 ## 2. 统一命令总览、全局选项与语义退出码

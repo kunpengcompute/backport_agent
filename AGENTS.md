@@ -6,6 +6,7 @@ This repository provides a unified, zero-install Python CLI (`backport.py` / `py
 
 - `backport.py` & `backport_agent/`: Unified lazy-loaded CLI and layered service architecture (`cli/` -> `services/facade.py` -> `services/{patch,branch,pr,file_check,excel,spec}` -> `infra/`).
 - `native/backport-core/`: Optional zero-dependency Go static native accelerator (targets Linux `arm64`/`amd64` and macOS `arm64`) for concurrent file-tree scanning and huge git log indexing, with transparent fallback to optimized Python stdlib engines.
+- `scripts/deploy.sh`: Unified one-click deployment script parameterized via `--os auto|openeuler-24.03|ubuntu-24.04` (supports `--mode full|minimal`, `--dry-run`, `--skip-sys-pkgs`, `--pip-index-url`, `--wheel-dir`).
 - `src/specdeps/`: RPM spec dependency topology and package reinstall planner, bridged into the unified CLI under `spec` and `reinstall` command groups.
 - Root compatibility shims (`patch_tool.py`, `pr_tool.py`, `file_check_tool.py`, `excel_tool.py`, `rewrite_commit_messages.py`): Thin forwarding wrappers kept for backward compatibility of legacy CLI invocations and Python imports.
 - `mcp_server.py`: **[DEPRECATED]** Legacy FastMCP wrapper forwarding to `BackportFacade`. New tools are frozen; prefer the unified CLI (`--format json`) and project Skills (`.agents/skills/backport-cli/SKILL.md`).
@@ -41,6 +42,7 @@ Non-destructive compilation, lint, and offline unit tests:
 ```bash
 python3 -m py_compile backport.py patch_tool.py pr_tool.py file_check_tool.py excel_tool.py rewrite_commit_messages.py mcp_server.py
 find backport_agent tests -name '*.py' -print0 | xargs -0 python3 -m py_compile
+bash -n scripts/deploy.sh scripts/install.sh
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
