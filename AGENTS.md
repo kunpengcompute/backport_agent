@@ -7,7 +7,7 @@ This repository contains small Python CLI tools for backport and patch workflows
 - `patch_tool.py`: git patch management with `check`, `cherry-pick`, and `sync-meta`.
 - `pr_tool.py`: PR statistics collection for gitee, gitcode.net, gitcode.com, and atomgit URLs, with optional commit-list-only export for `patch_tool.py check`.
 - `file_check_tool.py`: basename-based file presence checks across system directories.
-- `excel_tool.py`: Excel row splitting and `Commit信息` commit-list export.
+- `excel_tool.py`: Excel patch-list cleaning — `-c/--commits` chooses the content (without: the full cleaned table; with: only the deduped `commit id` / `commit信息` pairs) and the OUTPUT extension chooses the format (`.xlsx/.xlsm/.xls` = Excel table, `.txt` = text, one record per line). `-d/--dedup` additionally dedups the full output by commit id + title (keeps the first row). Input `.xls/.xlsx/.xlsm`.
 - `mcp_server.py`: MCP server exposing the patch, PR, file-check, and Excel commit export capabilities.
 
 Most core CLI tools are stdlib-only. `mcp_server.py` and `excel_tool.py` require dependencies listed in `requirements.txt`.
@@ -21,6 +21,7 @@ When project tool behavior or public interfaces change, always check whether `mc
 - A git repository with history is needed to exercise patch checks, cherry-picks, or metadata sync.
 - Network access and optional `GITEE_TOKEN` / `GITCODE_TOKEN` may be needed for private or rate-limited PR stats.
 - `openpyxl` is needed for `excel_tool.py` to read and write `.xlsx` / `.xlsm` files.
+- `xlrd` is needed for `excel_tool.py` to read legacy `.xls` (OLE2) input; `xlwt` is needed to write `.xls` output. Files with an `.xls` extension but xlsx content (ZIP magic) are read via `openpyxl` without `xlrd`. These are not listed in `requirements.txt`; install them separately if missing.
 
 ### Linting
 
@@ -74,8 +75,7 @@ python3 excel_tool.py --help
 - `file_check_tool.py` reads file names from `-i/--input`, matches by exact basename, prints a table, and can write CSV with `--csv`.
 - `file_check_tool.py --roots` fully overrides default search roots.
 - Without `--roots`, `file_check_tool.py --os-family {auto,generic,debian,rpm}` controls default roots. `auto` reads `/etc/os-release`; `rpm` covers CentOS/RHEL/openEuler-style layouts; `debian` adds Debian multiarch library directories.
-- `excel_tool.py INPUT OUTPUT` processes all worksheets in `.xlsx` / `.xlsm` files. It splits rows only by the `Commit信息` column, ignores blank commit segments, and fills other columns from the original row.
-- `excel_tool.py export-commits INPUT OUTPUT` treats each `Commit信息` entry as semicolon-delimited fields, keeps only field 1 as commit hash and field 2 as commit title, and exports text lines formatted as `12-char-hash    commit title` (four spaces between hash and title). Entries without at least a 12-character hash and non-empty title are skipped.
+- `excel_tool.py INPUT OUTPUT` cleans patch lists: every worksheet is scanned for the `Commit信息` column, entries are split on `4~40-hex-char + semicolon` boundaries into `commit id` / `commit信息` columns (fields after the second semicolon field are dropped with a warning), and commit titles wrapped across consecutive spreadsheet rows are merged back into their record — a row whose `Commit信息` does not start with a `hex;` boundary is a continuation line of the previous record (other columns come from that record's first row). Rows with empty `Commit信息` are removed, dedup keeps the first of `AR编号`+`AR子编号`+`commit信息`, and trailing newlines are stripped from `版本模块`. Input supports `.xls/.xlsx/.xlsm` (detected by file magic, so `.xls`-named xlsx files work). Content is chosen by `-c/--commits`: without it the full cleaned table (all columns); with it only the deduped `12-char-hash` / `commit title` pairs (hashes shorter than 12 chars are skipped). `-d/--dedup` dedups the full output by normalized commit id (lowercase, truncated to 12 chars when longer) + flattened title, keeping the first row per commit. Format is chosen by the OUTPUT extension: `.xlsx/.xlsm/.xls` write an Excel table; `.txt` writes text, one record per line with cells tab-separated and in-cell newlines/tabs flattened to spaces (with `-c` those lines are `12-char-hash    title`, directly usable as patch_tool.py input).
 
 ### No build step
 
