@@ -21,7 +21,7 @@ description: 在目标 git 仓库中用 backport_agent 处理补丁合入检查�
 - `patch_tool.py sync-meta`：先 dry-run；未经用户明确同意，不执行会重写历史的同步。
 - `pr_tool.py`：统计 gitee、gitcode.net、gitcode.com、atomgit PR；需要给 `patch_tool.py check` 喂输入时用 `--commits-only`。
 - `file_check_tool.py`：`-i INPUT` 逐行读取文件名并按 basename 精确匹配；`--roots` 覆盖默认根，`--csv` 输出机器可读结果。
-- `excel_tool.py export-commits`：从 `Commit信息` 分号字段保留 hash 和 title，输出 `12位hash    title`，中间固定四个空格。
+- `excel_tool.py`：按 `hex;` 边界把 `Commit信息` 拆为 commit id / commit信息 两列并去重；标题断行写在连续表格行上的，续行并入上一条记录；输入 .xls/.xlsx/.xlsm。不加 `-c` 输出全量，加 `-c/--commits` 只输出去重后的 commit 两列（不足 12 位的 hash 跳过）；`-d/--dedup` 让全量输出也按 commit id+标题 去重（保留首条）；格式由扩展名决定：.xlsx/.xlsm/.xls=表格，.txt=文本（`-c` 时为 `12位hash    title` 一行一条，可直接喂 patch_tool）。
 
 ## MCP 使用
 
