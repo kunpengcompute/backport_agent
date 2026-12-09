@@ -85,6 +85,7 @@ class TestUnifiedCLIAndShims(unittest.TestCase):
             ("patch", "rewrite-messages", "--help"),
             ("pr", "stats", "--help"),
             ("file", "check", "--help"),
+            ("excel", "clean", "--help"),
             ("excel", "split", "--help"),
             ("excel", "export-commits", "--help"),
             ("spec", "--help"),
@@ -141,6 +142,9 @@ class TestUnifiedCLIAndShims(unittest.TestCase):
         self.assertTrue(callable(patch_tool.sync_meta_commits))
         self.assertTrue(callable(pr_tool._fetch_pr_stats))
         self.assertTrue(callable(file_check_tool._walk_and_index))
+        self.assertTrue(callable(excel_tool.clean_workbook))
+        self.assertTrue(callable(excel_tool.clean_sheet_rows))
+        self.assertTrue(callable(excel_tool.split_commit_blocks))
         self.assertTrue(callable(excel_tool.export_commits))
         self.assertTrue(callable(rewrite_commit_messages.rewrite_commit_message))
 

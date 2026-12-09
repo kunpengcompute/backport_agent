@@ -110,8 +110,9 @@ backport [--version] [-v|--verbose] [--format text|json] <group> <subcommand> [o
 ├── file
 │   └── check             按 basename 高效检索系统目录树中的 ko/so/头文件/二进制
 ├── excel
-│   ├── split             按 Commit信息 列换行符展开工作簿行
-│   └── export-commits    从 Commit信息 列导出 '12位hash    title' 补丁列表
+│   ├── clean             清洗补丁清单（按 hex; 拆分 commit id/commit信息、合并跨行标题、去重）
+│   ├── export-commits    从 .xls/.xlsx/.xlsm Commit信息 列导出 '12位hash    title' 补丁列表
+│   └── split             [兼容] 原位按 Commit信息 列换行符展开工作簿行
 ├── spec
 │   └── topology          提取 RPM Spec 仓库安装依赖拓扑并生成报告
 └── reinstall
@@ -272,16 +273,27 @@ python3 backport.py file check -i files.txt --roots /usr/lib64 --scanner python
 
 ---
 
-### 3.5 `excel`：Excel 拆行与 Commit 列表导出
+### 3.5 `excel`：补丁清单清洗、Commit 列表导出与拆行
 
-`openpyxl` 严格延迟加载，仅在实际执行 `excel` 子命令时导入。
+`openpyxl`（以及读写旧版 OLE2 `.xls` 所需的 `xlrd`/`xlwt`）均严格延迟加载，仅在实际执行 `excel` 子命令时导入。
+
+- **`excel clean`**：支持 `.xls`/`.xlsx`/`.xlsm` 输入（按文件头魔数自动识别，`.xls` 扩展名实为 xlsx 内容无需 `xlrd`）；按 `4~40位hex+分号` 边界将 `Commit信息` 拆为 `commit id` / `commit信息` 两列，跨表格行断行标题自动并入上一条记录，删除空 `Commit信息` 行并按 `AR编号`+`AR子编号`+`commit信息` 去重，去除 `版本模块` 尾部换行。
+  - `-c/--commits`：只输出去重后的 `12位hash` / 标题两列（不足 12 位 hash 跳过）；
+  - `-d/--dedup`：全量输出额外按 `commit id` + 标题去重（保留首条）；
+  - 输出格式由 `OUTPUT` 扩展名决定：`.xlsx`/`.xlsm`/`.xls` 为 Excel 表格，`.txt` 为文本（加 `-c` 时为 `12位hash    title`，可直接喂给 `patch check`）。
 
 ```bash
-# 将 Commit信息 列包含换行的单元格展开为多行（保留其他列值与单元格样式）
-python3 backport.py excel split input.xlsx output.xlsx --log-interval 5000
+# 全量清洗导出为 Excel / 制表符文本（可选 -d 按 commit 去重）
+python3 backport.py excel clean input.xls output.xlsx
+python3 backport.py excel clean input.xlsx output.xlsx -d
 
-# 从分号分隔的 Commit信息 列导出 '12位hash    title'（固定四个空格）补丁列表
+# 仅导出去重 commit 两列（.txt 可直接作为 patch check 输入）
+python3 backport.py excel clean input.xlsx commits.txt -c --format json
+python3 backport.py excel clean input.xlsx commits.xlsx -c
+
+# 兼容命令：直接导出 commit 列表 / 原位保留样式拆行
 python3 backport.py excel export-commits input.xlsx commits.txt --format json
+python3 backport.py excel split input.xlsx output.xlsx --log-interval 5000
 ```
 
 ---
@@ -400,7 +412,7 @@ python3 backport.py patch check pr_commits.txt pr_checked.txt -C /data/linux --f
 | `python3 rewrite_commit_messages.py -f zj ...` | `python3 backport.py patch rewrite-messages -f zj ...` |
 | `python3 pr_tool.py INPUT OUTPUT ...` | `python3 backport.py pr stats INPUT OUTPUT ...` |
 | `python3 file_check_tool.py -i INPUT ...` | `python3 backport.py file check -i INPUT ...` |
-| `python3 excel_tool.py INPUT OUTPUT` | `python3 backport.py excel split INPUT OUTPUT` |
+| `python3 excel_tool.py INPUT OUTPUT [-c] [-d]` | `python3 backport.py excel clean INPUT OUTPUT [-c] [-d]` |
 | `python3 excel_tool.py export-commits INPUT OUTPUT` | `python3 backport.py excel export-commits INPUT OUTPUT` |
 | `specdeps ...` | `python3 backport.py spec topology ...` |
 | `specdeps-reinstall ...` | `python3 backport.py reinstall plan ...` |

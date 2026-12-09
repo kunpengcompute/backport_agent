@@ -57,9 +57,12 @@ python3 <TOOL_REPO>/backport.py pr stats <URLS_FILE> <OUTPUT> --commits-only --j
 python3 <TOOL_REPO>/backport.py file check -i <NAMES_FILE> [--roots <DIR> ...] [--csv <OUT.csv>] --scanner auto --format json
 ```
 
-### 8. Excel 补丁清单拆行与导出
+### 8. Excel 补丁清单清洗、拆行与导出
 ```bash
-python3 <TOOL_REPO>/backport.py excel export-commits <IN.xlsx> <COMMITS.txt> --format json
+# 按 hex; 边界清洗拆分为 commit id / commit信息、合并跨行断行标题并去重（支持 .xls/.xlsx/.xlsm）
+python3 <TOOL_REPO>/backport.py excel clean <IN.xlsx> <OUT.xlsx|.txt> [-c|--commits] [-d|--dedup] --format json
+# 直接导出 '12位hash    title'（可直接喂给 patch check）
+python3 <TOOL_REPO>/backport.py excel export-commits <IN.xls|.xlsx> <COMMITS.txt> --format json
 python3 <TOOL_REPO>/backport.py excel split <IN.xlsx> <OUT.xlsx> --format json
 ```
 

@@ -2,7 +2,7 @@
 
 ## Repository instructions
 
-This repository provides a unified, zero-install Python CLI (`backport.py` / `python3 -m backport_agent` / `backport`) for patch backporting, PR stats, file checks, Excel processing, and RPM spec dependency/reinstall orchestration:
+This repository provides a unified, zero-install Python CLI (`backport.py` / `python3 -m backport_agent` / `backport`) for patch backporting, PR stats, file checks, Excel patch-list cleaning/export, and RPM spec dependency/reinstall orchestration:
 
 - `backport.py` & `backport_agent/`: Unified lazy-loaded CLI and layered service architecture (`cli/` -> `services/facade.py` -> `services/{patch,branch,pr,file_check,excel,spec}` -> `infra/`).
 - `native/backport-core/`: Optional zero-dependency Go static native accelerator (targets Linux `arm64`/`amd64` and macOS `arm64`) for concurrent file-tree scanning and huge git log indexing, with transparent fallback to optimized Python stdlib engines.
@@ -11,7 +11,7 @@ This repository provides a unified, zero-install Python CLI (`backport.py` / `py
 - Root compatibility shims (`patch_tool.py`, `pr_tool.py`, `file_check_tool.py`, `excel_tool.py`, `rewrite_commit_messages.py`): Thin forwarding wrappers kept for backward compatibility of legacy CLI invocations and Python imports.
 - `mcp_server.py`: **[DEPRECATED]** Legacy FastMCP wrapper forwarding to `BackportFacade`. New tools are frozen; prefer the unified CLI (`--format json`) and project Skills (`.agents/skills/backport-cli/SKILL.md`).
 
-Most core capabilities are stdlib-only. `excel` commands lazily import `openpyxl` (listed in `requirements.txt` and `pyproject.toml` `[excel]`).
+Most core capabilities are stdlib-only. `excel` commands lazily import `openpyxl` (listed in `requirements.txt` and `pyproject.toml` `[excel]`), and lazily import `xlrd`/`xlwt` only for legacy OLE2 `.xls` read/write.
 
 When public CLI behavior, output formats, or exit codes change, always check whether:
 1. The unified CLI `--format json` contract and semantic exit codes (`0`/`1`/`2`/`3`) remain consistent.
@@ -21,8 +21,9 @@ When public CLI behavior, output formats, or exit codes change, always check whe
 ### Runtime requirements
 
 - Python 3.9+ (core CLI is stdlib-only).
-- Git CLI for `patch` operations.
-- Optional `openpyxl` for `excel` commands (`pip install openpyxl` or `pip install -e ".[excel]"`).
+- Git CLI for `patch` and `branch` operations.
+- Optional `openpyxl` for `excel` commands on `.xlsx`/`.xlsm` (and `.xls`-named xlsx files detected via ZIP magic): `pip install openpyxl` or `pip install -e ".[excel]"`.
+- Optional `xlrd` to read legacy OLE2 `.xls` input and `xlwt` to write `.xls` output (not listed in `requirements.txt`; install separately if needed).
 - Optional `git-filter-repo` for faster `patch sync-meta` (falls back to `git filter-branch`).
 - Optional Go 1.19+ only when building `native/backport-core/` static binaries (`./native/backport-core/build.sh`).
 - Network access and optional `GITEE_TOKEN` / `GITCODE_TOKEN` for live `pr stats`.
@@ -68,6 +69,6 @@ If `go` is installed (native accelerator tests & Linux arm64 cross-compile):
 - **`branch common-ancestor` (aliases `lca`, `merge-base`)**: Read-only multi-branch LCA lookup via `git merge-base --octopus --all` plus concurrent `git rev-list --count`; defaults to `--no-merges` (pass `--include-merges` to include merge commits, `--pairwise` for pairwise local LCAs).
 - **`pr stats`**: Supports `--jobs N` (default 4) concurrent fetching while strictly preserving input order; use `--commits-only` to produce input for `patch check`.
 - **`file check`**: Uses `FileScannerBackend` (`--scanner auto|native|python`); `python` backend uses `os.scandir` with live target-basename filtering, and `native` invokes `backport-core scan-files` when built.
-- **`excel split` & `excel export-commits`**: Lazily imports `openpyxl`. `export-commits` emits `12-char-hash    commit title` (four spaces).
+- **`excel clean` (and `excel_tool.py INPUT OUTPUT`)**: Scans every worksheet for `Commit信息`, splits entries on `4~40-hex-char + semicolon` boundaries into `commit id` / `commit信息` columns (fields after the 2nd semicolon field are dropped with a warning), merges wrapped commit titles across consecutive rows into the preceding record, drops rows with empty `Commit信息`, dedups by `AR编号`+`AR子编号`+`commit信息`, and strips trailing newlines from `版本模块`. Input supports `.xls/.xlsx/.xlsm` (magic-detected). `-c/--commits` selects deduped `12-char-hash` / `commit title` pairs (hashes `<12` chars skipped); `-d/--dedup` additionally dedups full output by normalized commit id + title. OUTPUT extension selects format: `.xlsx/.xlsm/.xls` = Excel table, `.txt` = text (tab-separated for full table; `12-char-hash    title` with `-c`, usable directly by `patch check`). `excel export-commits` and legacy `excel split` remain available.
 - **`spec` & `reinstall`**: Bridges `src/specdeps/` into the unified CLI; never pass `--execute` to `reinstall` unless explicitly requested.
 - **`mcp_server.py`**: Deprecated transition shim only; do not add new MCP tools.
