@@ -2,81 +2,73 @@
 
 ## Repository instructions
 
-This repository contains small Python CLI tools for backport and patch workflows:
+This repository provides a unified, zero-install Python CLI (`backport.py` / `python3 -m backport_agent` / `backport`) for patch backporting, PR stats, file checks, Excel patch-list cleaning/export, and RPM spec dependency/reinstall orchestration:
 
-- `patch_tool.py`: git patch management with `check`, `cherry-pick`, and `sync-meta`.
-- `pr_tool.py`: PR statistics collection for gitee, gitcode.net, gitcode.com, and atomgit URLs, with optional commit-list-only export for `patch_tool.py check`.
-- `file_check_tool.py`: basename-based file presence checks across system directories.
-- `excel_tool.py`: Excel patch-list cleaning — `-c/--commits` chooses the content (without: the full cleaned table; with: only the deduped `commit id` / `commit信息` pairs) and the OUTPUT extension chooses the format (`.xlsx/.xlsm/.xls` = Excel table, `.txt` = text, one record per line). `-d/--dedup` additionally dedups the full output by commit id + title (keeps the first row). Input `.xls/.xlsx/.xlsm`.
-- `mcp_server.py`: MCP server exposing the patch, PR, file-check, and Excel commit export capabilities.
+- `backport.py` & `backport_agent/`: Unified lazy-loaded CLI and layered service architecture (`cli/` -> `services/facade.py` -> `services/{patch,branch,pr,file_check,excel,spec}` -> `infra/`).
+- `native/backport-core/`: Optional zero-dependency Go static native accelerator (targets Linux `arm64`/`amd64` and macOS `arm64`) for concurrent file-tree scanning and huge git log indexing, with transparent fallback to optimized Python stdlib engines.
+- `scripts/deploy.sh`: Unified one-click deployment script parameterized via `--os auto|openeuler-24.03|ubuntu-24.04` (supports `--mode full|minimal`, `--dry-run`, `--skip-sys-pkgs`, `--pip-index-url`, `--wheel-dir`).
+- `src/specdeps/`: RPM spec dependency topology and package reinstall planner, bridged into the unified CLI under `spec` and `reinstall` command groups.
+- Root compatibility shims (`patch_tool.py`, `pr_tool.py`, `file_check_tool.py`, `excel_tool.py`, `rewrite_commit_messages.py`): Thin forwarding wrappers kept for backward compatibility of legacy CLI invocations and Python imports.
+- `mcp_server.py`: **[DEPRECATED]** Legacy FastMCP wrapper forwarding to `BackportFacade`. New tools are frozen; prefer the unified CLI (`--format json`) and project Skills (`.agents/skills/backport-cli/SKILL.md`).
 
-Most core CLI tools are stdlib-only. `mcp_server.py` and `excel_tool.py` require dependencies listed in `requirements.txt`.
+Most core capabilities are stdlib-only. `excel` commands lazily import `openpyxl` (listed in `requirements.txt` and `pyproject.toml` `[excel]`), and lazily import `xlrd`/`xlwt` only for legacy OLE2 `.xls` read/write.
 
-When project tool behavior or public interfaces change, always check whether `mcp_server.py` needs a matching tool, schema, documentation, or validation update.
+When public CLI behavior, output formats, or exit codes change, always check whether:
+1. The unified CLI `--format json` contract and semantic exit codes (`0`/`1`/`2`/`3`) remain consistent.
+2. `.agents/skills/backport-cli/SKILL.md` and `docs/USER_MANUAL.md` need matching updates.
+3. Root thin shims remain backward compatible.
 
 ### Runtime requirements
 
-- Python 3 (>=3.6 for the core CLIs; MCP dependency may require a newer Python).
-- Git CLI for `patch_tool.py` operations.
-- A git repository with history is needed to exercise patch checks, cherry-picks, or metadata sync.
-- Network access and optional `GITEE_TOKEN` / `GITCODE_TOKEN` may be needed for private or rate-limited PR stats.
-- `openpyxl` is needed for `excel_tool.py` to read and write `.xlsx` / `.xlsm` files.
-- `xlrd` is needed for `excel_tool.py` to read legacy `.xls` (OLE2) input; `xlwt` is needed to write `.xls` output. Files with an `.xls` extension but xlsx content (ZIP magic) are read via `openpyxl` without `xlrd`. These are not listed in `requirements.txt`; install them separately if missing.
-
-### Linting
-
-No project-level lint config exists. If `ruff` is installed, lint touched Python files directly:
-
-```
-python3 -m ruff check patch_tool.py pr_tool.py file_check_tool.py excel_tool.py mcp_server.py
-```
-
-`patch_tool.py` has known pre-existing F841 warnings in `cmd_sync_meta`; they are intentional destructuring assignments.
+- Python 3.9+ (core CLI is stdlib-only).
+- Git CLI for `patch` and `branch` operations.
+- Optional `openpyxl` for `excel` commands on `.xlsx`/`.xlsm` (and `.xls`-named xlsx files detected via ZIP magic): `pip install openpyxl` or `pip install -e ".[excel]"`.
+- Optional `xlrd` to read legacy OLE2 `.xls` input and `xlwt` to write `.xls` output (not listed in `requirements.txt`; install separately if needed).
+- Optional `git-filter-repo` for faster `patch sync-meta` (falls back to `git filter-branch`).
+- Optional Go 1.19+ only when building `native/backport-core/` static binaries (`./native/backport-core/build.sh`).
+- Network access and optional `GITEE_TOKEN` / `GITCODE_TOKEN` for live `pr stats`.
 
 ### Running / testing
 
-Use the built-in help for each tool:
+Zero-install CLI help:
 
-```
-python3 patch_tool.py --help
-python3 patch_tool.py <subcommand> --help
-python3 pr_tool.py --help
-python3 file_check_tool.py --help
-python3 excel_tool.py --help
+```bash
+python3 backport.py --help
+python3 backport.py <group> --help
+python3 -m backport_agent --help
 ```
 
-For MCP, prefer the virtual environment when available:
+Non-destructive compilation, lint, and offline unit tests:
 
-```
-.venv/bin/python mcp_server.py --help
-.venv/bin/python mcp_server.py
-.venv/bin/python mcp_server.py --transport http --host 127.0.0.1 --port 8000
-```
-
-Useful non-destructive validation:
-
-```
-python3 -m py_compile patch_tool.py pr_tool.py file_check_tool.py excel_tool.py mcp_server.py
-python3 patch_tool.py --help
-python3 pr_tool.py --help
-python3 file_check_tool.py --help
-python3 excel_tool.py --help
+```bash
+python3 -m py_compile backport.py patch_tool.py pr_tool.py file_check_tool.py excel_tool.py rewrite_commit_messages.py mcp_server.py
+find backport_agent tests -name '*.py' -print0 | xargs -0 python3 -m py_compile
+bash -n scripts/deploy.sh scripts/install.sh
+PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-### Tool notes
+If `ruff` is installed:
 
-- `patch_tool.py check` is the safest patch subcommand for automated testing; it reads commit titles, hash+title lines, or hash-only entries and writes a report. The current default output format is `title|commit_id|status|git_describe|commit_time|lines_changed`, where `lines_changed` is the sum of added and deleted lines for that commit on the checked branch.
-- `patch_tool.py check --repos-file repos.json` enables multi-repository lookup. The JSON file must be an array of objects with `name` and `path`, plus optional `branch`; a missing per-repo branch inherits `--branch`, then falls back to that repo's current branch. Multi-repo input may prefix a line with `repo_name<TAB>` to restrict that line to one configured repo; otherwise any configured repo can satisfy the match. Invalid repo/branch entries are logged and skipped while other repos continue.
-- `patch_tool.py check --include-repo` changes the text report to `title|repo|commit_id|status|git_describe|commit_time|lines_changed`. Do not feed this 7-column output to `cherry-pick`; keep the default 6-column output for downstream compatibility.
-- `patch_tool.py cherry-pick` can block on `input()` when conflicts occur, so avoid the CLI in unattended CI. Use the MCP `cherry_pick` tool for non-interactive automation.
-- `patch_tool.py cherry-pick` accepts both the old 5-column `check` output and the current 6-column output with trailing `lines_changed`.
-- `patch_tool.py sync-meta` rewrites git history when not in dry-run mode. Always test with `--dry-run` first and do not run destructive history rewrites unless explicitly requested.
-- `pr_tool.py` performs live HTTP requests; avoid it when only validating local interfaces. Use `--commits-only` to write only `hash title` commit lines that can be passed directly to `patch_tool.py check`.
-- `file_check_tool.py` reads file names from `-i/--input`, matches by exact basename, prints a table, and can write CSV with `--csv`.
-- `file_check_tool.py --roots` fully overrides default search roots.
-- Without `--roots`, `file_check_tool.py --os-family {auto,generic,debian,rpm}` controls default roots. `auto` reads `/etc/os-release`; `rpm` covers CentOS/RHEL/openEuler-style layouts; `debian` adds Debian multiarch library directories.
-- `excel_tool.py INPUT OUTPUT` cleans patch lists: every worksheet is scanned for the `Commit信息` column, entries are split on `4~40-hex-char + semicolon` boundaries into `commit id` / `commit信息` columns (fields after the second semicolon field are dropped with a warning), and commit titles wrapped across consecutive spreadsheet rows are merged back into their record — a row whose `Commit信息` does not start with a `hex;` boundary is a continuation line of the previous record (other columns come from that record's first row). Rows with empty `Commit信息` are removed, dedup keeps the first of `AR编号`+`AR子编号`+`commit信息`, and trailing newlines are stripped from `版本模块`. Input supports `.xls/.xlsx/.xlsm` (detected by file magic, so `.xls`-named xlsx files work). Content is chosen by `-c/--commits`: without it the full cleaned table (all columns); with it only the deduped `12-char-hash` / `commit title` pairs (hashes shorter than 12 chars are skipped). `-d/--dedup` dedups the full output by normalized commit id (lowercase, truncated to 12 chars when longer) + flattened title, keeping the first row per commit. Format is chosen by the OUTPUT extension: `.xlsx/.xlsm/.xls` write an Excel table; `.txt` writes text, one record per line with cells tab-separated and in-cell newlines/tabs flattened to spaces (with `-c` those lines are `12-char-hash    title`, directly usable as patch_tool.py input).
+```bash
+python3 -m ruff check backport.py backport_agent tests patch_tool.py pr_tool.py file_check_tool.py excel_tool.py rewrite_commit_messages.py mcp_server.py
+```
 
-### No build step
+If `go` is installed (native accelerator tests & Linux arm64 cross-compile):
 
-There is no build step, no `pyproject.toml`, and no test suite in the repo.
+```bash
+(cd native/backport-core && go test -v ./...)
+./native/backport-core/build.sh linux-arm64
+```
+
+### Tool & safety notes
+
+- **Unified CLI JSON contract**: Passing `--format json` guarantees pure JSON on `stdout` with all logs/warnings routed to `stderr`. Semantic exit codes: `0` success, `1` runtime/git/IO/dependency error, `2` validation/arg error, `3` non-interactive `cherry-pick` conflict pause.
+- **`patch check`**: Default output is 6 columns `title|commit_id|status|git_describe|commit_time|lines_changed`. With `--repos-file repos.json` + `--include-repo`, output becomes 7 columns (do not feed 7-column output to `cherry-pick`).
+- **`patch cherry-pick`**: Always pass `--non-interactive` (or `--format json`) in unattended CI / Agent workflows to avoid blocking on `input()`; conflicts auto-abort and exit with code `3`.
+- **`patch sync-meta` & `patch rewrite-messages`**: Rewrite git history when not in `--dry-run` / `-n` mode. Always test with `--dry-run` first and never rewrite history unless explicitly requested.
+- **`branch common-ancestor` (aliases `lca`, `merge-base`)**: Read-only multi-branch LCA lookup via `git merge-base --octopus --all` plus concurrent `git rev-list --count`; defaults to `--no-merges` (pass `--include-merges` to include merge commits, `--pairwise` for pairwise local LCAs).
+- **`pr stats`**: Supports `--jobs N` (default 4) concurrent fetching while strictly preserving input order; use `--commits-only` to produce input for `patch check`.
+- **`file check`**: Uses `FileScannerBackend` (`--scanner auto|native|python`); `python` backend uses `os.scandir` with live target-basename filtering, and `native` invokes `backport-core scan-files` when built.
+- **`excel clean` (and `excel_tool.py INPUT OUTPUT`)**: Scans every worksheet for `Commit信息`, splits entries on `4~40-hex-char + semicolon` boundaries into `commit id` / `commit信息` columns (fields after the 2nd semicolon field are dropped with a warning), merges wrapped commit titles across consecutive rows into the preceding record, drops rows with empty `Commit信息`, dedups by `AR编号`+`AR子编号`+`commit信息`, and strips trailing newlines from `版本模块`. Input supports `.xls/.xlsx/.xlsm` (magic-detected). `-c/--commits` selects deduped `12-char-hash` / `commit title` pairs (hashes `<12` chars skipped); `-d/--dedup` additionally dedups full output by normalized commit id + title. OUTPUT extension selects format: `.xlsx/.xlsm/.xls` = Excel table, `.txt` = text (tab-separated for full table; `12-char-hash    title` with `-c`, usable directly by `patch check`). `excel export-commits` and legacy `excel split` remain available.
+- **`spec` & `reinstall`**: Bridges `src/specdeps/` into the unified CLI; never pass `--execute` to `reinstall` unless explicitly requested.
+- **`mcp_server.py`**: Deprecated transition shim only; do not add new MCP tools.

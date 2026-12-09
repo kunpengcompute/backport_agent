@@ -26,6 +26,14 @@ cat <<EOF
 
 Install complete.
 
+Unified CLI:
+  $VENV_DIR/bin/backport --help
+  python3 $ROOT_DIR/backport.py --help
+
+For full OS-level one-click deployment (openEuler 24.03 LTS SP3 / Ubuntu 24.04 LTS):
+  ./scripts/deploy.sh --os openeuler-24.03
+  ./scripts/deploy.sh --os ubuntu-24.04
+
 Beginner workflow:
 1. cp reinstall.example.txt reinstall.txt
 2. $VENV_DIR/bin/specdeps-txt-to-json --input reinstall.txt --out config/reinstall-input.json
